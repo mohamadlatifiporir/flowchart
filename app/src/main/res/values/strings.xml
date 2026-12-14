@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">گره‌ساز</string>
+    <string name="app_subtitle">استودیوی بصری ساخت اپلیکیشن اندروید</string>
+    <string name="nav_projects">پروژه‌ها</string>
+    <string name="nav_designer">طراح UI</string>
+    <string name="nav_blocks">بلوک‌ها</string>
+    <string name="nav_flowchart">فلوچارت</string>
+    <string name="nav_build">ساخت و کد</string>
+    <string name="nav_plugins">افزونه‌ها</string>
+    <string name="action_run">اجرای زنده</string>
+    <string name="action_save">ذخیره</string>
+    <string name="action_new_project">پروژه جدید</string>
+    <string name="action_import">وارد کردن</string>
+    <string name="action_export">خروجی ZIP</string>
+    <string name="cd_app_icon">نشان گره‌ساز</string>
+    <string name="cd_back">بازگشت</string>
+    <string name="cd_run_app">اجرای آزمایشی اپلیکیشن</string>
+</resources>

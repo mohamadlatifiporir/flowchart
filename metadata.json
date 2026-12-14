@@ -1,0 +1,6 @@
+{
+  "name": "گره‌ساز",
+  "description": "محیط برنامه‌نویسی بصری بلوکی و فلوچارتی برای طراحی، آزمایش و ساخت اپلیکیشن‌های اندروید",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
