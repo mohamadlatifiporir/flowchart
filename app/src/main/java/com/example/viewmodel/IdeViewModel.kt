@@ -743,8 +743,14 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startBuildPipeline() {
         val proj = _uiState.value.activeProject ?: return
-        val remoteUrl = _uiState.value.settings.remoteBuildServerUrl
-        buildManager.startBuild(proj, remoteUrl, viewModelScope) { record ->
+        val settings = _uiState.value.settings
+        buildManager.startBuild(
+            project = proj,
+            remoteServerUrl = settings.remoteBuildServerUrl,
+            githubRepository = settings.githubRepository,
+            githubPersonalAccessToken = settings.githubPersonalAccessToken,
+            scope = viewModelScope
+        ) { record ->
             mutateProject(recordHistory = false) { p ->
                 p.copy(buildHistory = (listOf(record) + p.buildHistory).take(20))
             }
@@ -759,6 +765,12 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
         val zip = buildState.value.generatedZipFile ?: return
         val res = buildManager.exportZipToUri(zip, destUri)
         showStatus(if (res.isSuccess) "فایل پروژه Gradle با موفقیت ذخیره شد" else "خطا در ذخیره فایل")
+    }
+
+    fun exportBuildApk(destUri: Uri) {
+        val apk = buildState.value.downloadedApkFile ?: return
+        val res = buildManager.exportApkToUri(apk, destUri)
+        showStatus(if (res.isSuccess) "فایل APK واقعی با موفقیت ذخیره شد" else "خطا در ذخیره APK: ${res.exceptionOrNull()?.message}")
     }
 
     // --- Live Test Runner ---

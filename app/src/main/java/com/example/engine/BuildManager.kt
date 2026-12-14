@@ -62,6 +62,8 @@ class BuildManager(private val context: Context) {
     fun startBuild(
         project: BuilderProject,
         remoteServerUrl: String,
+        githubRepository: String,
+        githubPersonalAccessToken: String,
         scope: CoroutineScope,
         onFinished: (BuildRecord) -> Unit
     ) {
@@ -156,7 +158,23 @@ class BuildManager(private val context: Context) {
                 var finalStatus = BuildStatus.SUCCESS
                 var summary = "پروژه استاندارد اندروید با موفقیت تولید و بسته‌بندی شد"
 
-                if (remoteServerUrl.isNotBlank()) {
+                if (githubRepository.isNotBlank() && githubPersonalAccessToken.isNotBlank()) {
+                    logs += "ارسال سورس پروژه به $githubRepository برای کامپایل GitHub Actions..."
+                    val result = GitHubActionsBuildService(context).buildGeneratedProject(
+                        repositoryInput = githubRepository,
+                        tokenInput = githubPersonalAccessToken,
+                        generatedFiles = generatedFiles,
+                        config = project.buildConfig,
+                        onLog = { message ->
+                            logs += message
+                            _state.update { it.copy(logs = logs.toList(), stageNameFa = "بیلد ابری GitHub Actions") }
+                        }
+                    )
+                    apkFile = result.apkFile
+                    logs += "✔ Workflow موفق شد: ${result.workflowUrl}"
+                    summary = "APK واقعی با GitHub Actions کامپایل و به گوشی دریافت شد"
+                    finalStatus = BuildStatus.SUCCESS
+                } else if (remoteServerUrl.isNotBlank()) {
                     logs += "در حال ارسال پروژه به سرور بیلد: $remoteServerUrl ..."
                     val remoteResult = uploadToRemoteBuildServer(remoteServerUrl, zipFile, project.buildConfig)
                     if (remoteResult.isSuccess) {
@@ -166,10 +184,12 @@ class BuildManager(private val context: Context) {
                     } else {
                         logs += "⚠ ارتباط با سرور بیلد برقرار نشد (${remoteResult.exceptionOrNull()?.message}). خروجی ZIP آماده کامپایل محلی است."
                         finalStatus = BuildStatus.REMOTE_QUEUED
-                        summary = "پروژه Android Native تولید شد؛ برای تولید APK سرور بیلد یا Gradle دسکتاپ/CI را متصل کنید"
+                        summary = "پروژه Android Native تولید شد؛ تنظیم GitHub Actions یا سرور بیلد لازم است"
                     }
                 } else {
-                    logs += "ℹ سرور بیلد راه دور تنظیم نشده است؛ پروژه کامل Kotlin/Gradle به‌صورت ZIP آماده کامپایل روی کامپیوتر یا GitHub Actions تولید شد."
+                    logs += "ℹ ZIP سورس ساخته شد؛ برای دریافت APK واقعی، مخزن GitHub و توکن دارای مجوز را در تنظیمات وارد کنید."
+                    finalStatus = BuildStatus.REMOTE_QUEUED
+                    summary = "سورس Android Native آماده شد؛ بیلد APK هنوز اجرا نشده است"
                 }
 
                 pushLog(10, "تکمیل عملیات و ثبت در تاریخچه بیلد.")
@@ -195,7 +215,7 @@ class BuildManager(private val context: Context) {
                     )
                 }
                 onFinished(record)
-            } catch (_: CancellationException) {
+            } catch (e: CancellationException) {
                 logs += "⛔ عملیات بیلد توسط کاربر لغو شد."
                 val record = BuildRecord(
                     versionName = project.buildConfig.versionName,
@@ -207,6 +227,23 @@ class BuildManager(private val context: Context) {
                 )
                 _state.update {
                     it.copy(isBuilding = false, logs = logs.toList(), lastStatus = BuildStatus.CANCELLED)
+                }
+                onFinished(record)
+            } catch (e: Exception) {
+                val message = e.message ?: "خطای نامشخص در فرایند ساخت APK"
+                logs += "❌ خطا: $message"
+                val record = BuildRecord(
+                    versionName = project.buildConfig.versionName,
+                    versionCode = project.buildConfig.versionCode,
+                    isRelease = project.buildConfig.releaseMode,
+                    status = BuildStatus.FAILED,
+                    outputZipPath = "",
+                    outputApkPath = "",
+                    durationMs = System.currentTimeMillis() - startMs,
+                    summaryMessage = message.take(180)
+                )
+                _state.update {
+                    it.copy(isBuilding = false, logs = logs.toList(), lastStatus = BuildStatus.FAILED, currentStageIndex = 10)
                 }
                 onFinished(record)
             }
@@ -221,6 +258,13 @@ class BuildManager(private val context: Context) {
         context.contentResolver.openOutputStream(destUri)?.use { os ->
             sourceZip.inputStream().use { input -> input.copyTo(os) }
         } ?: error("دسترسی به مسیر خروجی ممکن نیست")
+    }
+
+    fun exportApkToUri(sourceApk: File, destUri: Uri): Result<Unit> = runCatching {
+        require(sourceApk.exists() && sourceApk.length() > 0L) { "فایل APK پیدا نشد یا خالی است." }
+        context.contentResolver.openOutputStream(destUri)?.use { output ->
+            sourceApk.inputStream().use { input -> input.copyTo(output) }
+        } ?: error("دسترسی به محل ذخیره APK ممکن نیست")
     }
 
     fun validateProject(project: BuilderProject): List<BuildDiagnostic> {

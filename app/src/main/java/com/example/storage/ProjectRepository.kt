@@ -36,6 +36,8 @@ class ProjectRepository(private val context: Context) {
         val AUTO_SAVE = booleanPreferencesKey("auto_save")
         val SNAP_TO_GRID = booleanPreferencesKey("snap_to_grid")
         val REMOTE_BUILD_URL = stringPreferencesKey("remote_build_url")
+        val GITHUB_REPOSITORY = stringPreferencesKey("github_repository")
+        val GITHUB_TOKEN = stringPreferencesKey("github_personal_access_token")
     }
 
     val settingsFlow: Flow<IdeSettings> = context.ideSettingsDataStore.data.map { prefs ->
@@ -48,7 +50,9 @@ class ProjectRepository(private val context: Context) {
             showGrid = prefs[SettingsKeys.SHOW_GRID] ?: true,
             autoSave = prefs[SettingsKeys.AUTO_SAVE] ?: true,
             snapToGrid = prefs[SettingsKeys.SNAP_TO_GRID] ?: true,
-            remoteBuildServerUrl = prefs[SettingsKeys.REMOTE_BUILD_URL] ?: ""
+            remoteBuildServerUrl = prefs[SettingsKeys.REMOTE_BUILD_URL] ?: "",
+            githubRepository = prefs[SettingsKeys.GITHUB_REPOSITORY] ?: "mohamadlatifiporir/flowchart",
+            githubPersonalAccessToken = GitHubTokenVault.decrypt(prefs[SettingsKeys.GITHUB_TOKEN] ?: "")
         )
     }
 
@@ -61,6 +65,8 @@ class ProjectRepository(private val context: Context) {
             prefs[SettingsKeys.AUTO_SAVE] = settings.autoSave
             prefs[SettingsKeys.SNAP_TO_GRID] = settings.snapToGrid
             prefs[SettingsKeys.REMOTE_BUILD_URL] = settings.remoteBuildServerUrl
+            prefs[SettingsKeys.GITHUB_REPOSITORY] = settings.githubRepository
+            prefs[SettingsKeys.GITHUB_TOKEN] = GitHubTokenVault.encrypt(settings.githubPersonalAccessToken)
         }
     }
 

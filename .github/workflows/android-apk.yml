@@ -1,0 +1,81 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      project_path:
+        description: "Relative path to a generated Android Gradle project (leave empty to build this repository)"
+        required: false
+        type: string
+        default: ""
+      build_type:
+        description: "APK build variant"
+        required: false
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compile installable APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Prepare Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android APK
+        id: compile
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+          BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PROJECT_PATH}" ]]; then
+            if [[ ! -f "${PROJECT_PATH}/settings.gradle.kts" && ! -f "${PROJECT_PATH}/settings.gradle" ]]; then
+              echo "No Gradle Android project found at ${PROJECT_PATH}" >&2
+              exit 2
+            fi
+            cd "${PROJECT_PATH}"
+            TASK="assembleDebug"
+            if [[ "${BUILD_TYPE}" == "release" ]]; then TASK="assembleRelease"; fi
+            gradle --no-daemon clean "${TASK}"
+          else
+            chmod +x ./gradlew
+            TASK="assembleDebug"
+            if [[ "${BUILD_TYPE}" == "release" ]]; then TASK="assembleRelease"; fi
+            ./gradlew --no-daemon clean testDebugUnitTest "${TASK}"
+          fi
+          APK_DIR="app/build/outputs/apk"
+          echo "apk_dir=${APK_DIR}" >> "${GITHUB_OUTPUT}"
+          find "${APK_DIR}" -type f -name "*.apk" -print
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ${{ steps.compile.outputs.apk_dir }}/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

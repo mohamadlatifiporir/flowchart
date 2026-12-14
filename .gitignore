@@ -17,3 +17,10 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+
+# Local Android signing material and secrets
+*.jks
+*.keystore
+.env
+local.properties

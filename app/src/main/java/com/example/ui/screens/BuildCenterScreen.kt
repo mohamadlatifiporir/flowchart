@@ -32,10 +32,13 @@ fun BuildCenterScreen(
     project: BuilderProject,
     buildState: BuildPipelineState,
     remoteServerUrl: String,
+    githubRepository: String,
+    githubConfigured: Boolean,
     onUpdateBuildConfig: (AndroidBuildConfig) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     onExportZipUri: (android.net.Uri) -> Unit,
+    onExportApkUri: (android.net.Uri) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var activeSubTab by remember { mutableIntStateOf(0) }
@@ -49,6 +52,11 @@ fun BuildCenterScreen(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         if (uri != null) onExportZipUri(uri)
+    }
+    val saveApkLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+    ) { uri ->
+        if (uri != null) onExportApkUri(uri)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -88,10 +96,12 @@ fun BuildCenterScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("سیستم تولید واقعی Android Native", fontWeight = FontWeight.Bold)
                                 Text(
-                                    if (remoteServerUrl.isBlank())
-                                        "خروجی پروژه به‌صورت سورس کامل Kotlin + Gradle + CI (بدون APK ساختگی) تولید می‌شود. برای دریافت مستقیم APK روی گوشی، آدرس سرور بیلد Gradle را در تنظیمات وارد کنید."
+                                    if (githubConfigured)
+                                        "بیلد ابری فعال است: $githubRepository؛ پس از ساخت، APK واقعی از GitHub Actions به گوشی دریافت می‌شود."
+                                    else if (remoteServerUrl.isNotBlank())
+                                        "متصل به سرور بیلد Gradle: $remoteServerUrl"
                                     else
-                                        "متصل به سرور بیلد: $remoteServerUrl",
+                                        "برای کامپایل واقعی، مخزن GitHub و توکن دارای مجوز را در تنظیمات وارد کنید.",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -230,11 +240,28 @@ fun BuildCenterScreen(
                                 }
                             }
 
-                            if (remoteServerUrl.isBlank()) {
-                                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.Dns, contentDescription = null)
+                            buildState.downloadedApkFile?.let { apk ->
+                                Button(
+                                    onClick = { saveApkLauncher.launch(apk.name) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
+                                    modifier = Modifier.fillMaxWidth().testTag("download_real_apk_btn")
+                                ) {
+                                    Icon(Icons.Default.Android, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("تنظیم سرور بیلد Gradle برای خروجی مستقیم APK")
+                                    Text("دریافت APK واقعی و قابل نصب (${apk.length() / 1024} KB)")
+                                }
+                                Text(
+                                    "فایل توسط Gradle روی GitHub ساخته و به گوشی دانلود شده است. برای نصب، فایل ذخیره‌شده را باز کنید.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (!githubConfigured && remoteServerUrl.isBlank()) {
+                                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.CloudUpload, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("اتصال GitHub برای ساخت APK روی موبایل")
                                 }
                             }
                         }

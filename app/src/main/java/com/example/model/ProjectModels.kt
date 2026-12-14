@@ -21,6 +21,8 @@ data class IdeSettings(
     val autoSave: Boolean = true,
     val snapToGrid: Boolean = true,
     val remoteBuildServerUrl: String = "",
+    val githubRepository: String = "mohamadlatifiporir/flowchart",
+    val githubPersonalAccessToken: String = "",
     val canvasScaleDefault: Float = 1.0f
 )
 
@@ -323,7 +325,7 @@ data class AndroidBuildConfig(
 )
 
 enum class BuildStatus(val labelFa: String) {
-    SUCCESS("موفق (تولید آماده)"),
+    SUCCESS("موفق (APK واقعی دریافت شد)"),
     REMOTE_QUEUED("آماده بیلد سرور"),
     FAILED("خطای اعتبارسنجی"),
     CANCELLED("لغو شده")
