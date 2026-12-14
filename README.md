@@ -32,3 +32,5 @@ chmod +x gradlew
 خروجی: `app/build/outputs/apk/debug/app-debug.apk`
 
 بیلد پیش‌فرض Debug است و با کلید Debug خود Gradle امضا می‌شود؛ برای نصب و آزمایش روی گوشی قابل استفاده است. برای انتشار عمومی و به‌روزرسانی کاربران، باید Release را با یک keystore شخصی و امن امضا کنید.
+
+CI build verification trigger.
