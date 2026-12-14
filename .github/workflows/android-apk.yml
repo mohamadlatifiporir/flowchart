@@ -79,7 +79,11 @@ jobs:
             if [[ "${BUILD_TYPE}" == "release" ]]; then TASK="assembleRelease"; fi
             ./gradlew --no-daemon clean testDebugUnitTest "${TASK}"
           fi
-          APK_DIR="app/build/outputs/apk"
+          if [[ -n "${PROJECT_PATH}" ]]; then
+            APK_DIR="${PROJECT_PATH}/app/build/outputs/apk"
+          else
+            APK_DIR="app/build/outputs/apk"
+          fi
           echo "apk_dir=${APK_DIR}" >> "${GITHUB_OUTPUT}"
           find "${APK_DIR}" -type f -name "*.apk" -print
       - name: Upload installable APK
