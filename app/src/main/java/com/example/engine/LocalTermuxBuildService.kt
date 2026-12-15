@@ -111,7 +111,7 @@ class LocalTermuxBuildService(private val context: Context) {
 
             echo "[GerehSaz] Building on this Android phone."
             pkg update -y
-            pkg install -y openjdk-21 android-sdk curl unzip
+            pkg install -y openjdk-21 android-sdk apksigner d8 zipalign curl unzip
 
             export JAVA_HOME="${d}PREFIX/lib/jvm/java-21-openjdk"
             if [ ! -x "${d}JAVA_HOME/bin/java" ]; then
@@ -177,10 +177,31 @@ class LocalTermuxBuildService(private val context: Context) {
               exit 4
             fi
 
-            echo "[GerehSaz] Returning APK to the app through loopback..."
+            echo "[GerehSaz] Signing APK with Termux-native zipalign and apksigner..."
+            mkdir -p "${d}HOME/.android"
+            KEYSTORE="${d}HOME/.android/gerehsaz-debug.keystore"
+            if [ ! -f "${d}KEYSTORE" ]; then
+              keytool -genkeypair -v \
+                -keystore "${d}KEYSTORE" \
+                -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass android -keypass android \
+                -dname "CN=GerehSaz Debug,O=GerehSaz,C=US"
+            fi
+            "${d}PREFIX/bin/zipalign" -f 4 "${d}APK" "${d}WORK/aligned.apk"
+            "${d}PREFIX/bin/apksigner" sign \
+              --ks "${d}KEYSTORE" \
+              --ks-key-alias androiddebugkey \
+              --ks-pass pass:android \
+              --key-pass pass:android \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --v1-signing-enabled false \
+              --out "${d}WORK/app-signed.apk" "${d}WORK/aligned.apk"
+            "${d}PREFIX/bin/apksigner" verify --verbose "${d}WORK/app-signed.apk"
             trap - ERR
-            curl -fS --retry 2 -X POST --data-binary @"${d}APK" "${d}BRIDGE_URL/result.apk"
-            echo "[GerehSaz] BUILD SUCCESSFUL."
+            curl -fS --retry 2 -X POST --data-binary @"${d}WORK/app-signed.apk" "${d}BRIDGE_URL/result.apk"
+            echo "[GerehSaz] BUILD SUCCESSFUL — signed APK returned to the app."
         """.trimIndent()
     }
 
