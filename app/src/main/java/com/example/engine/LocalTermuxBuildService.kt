@@ -48,7 +48,7 @@ class LocalTermuxBuildService(private val context: Context) {
         val safeName = applicationId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
         val safeVersion = versionName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(40)
         val apkFile = File(outputDir, safeName + "_" + safeVersion + "_" + buildId + ".apk")
-        val bridge = LocalBuildHttpBridge(projectZip, apkFile)
+        val bridge = LocalBuildHttpBridge(projectZip, apkFile, onLog)
         val serverJob = launch(Dispatchers.IO) { bridge.serve() }
 
         try {
@@ -58,7 +58,7 @@ class LocalTermuxBuildService(private val context: Context) {
                 putExtra(EXTRA_ARGUMENTS, arrayOf("-s"))
                 putExtra(EXTRA_STDIN, createBuildScript(bridge.baseUrl, buildId))
                 putExtra(EXTRA_WORKDIR, "~")
-                putExtra(EXTRA_BACKGROUND, false)
+                putExtra(EXTRA_BACKGROUND, true)
             }
             try {
                 context.startService(command)
@@ -96,7 +96,9 @@ class LocalTermuxBuildService(private val context: Context) {
             WORK="${d}HOME/.cache/gerehsaz/local-${buildId}"
             LOG_FILE="${d}WORK/build.log"
             mkdir -p "${d}WORK" "${d}HOME/tmp"
-            exec > >(tee -a "${d}LOG_FILE") 2>&1
+            exec > >(tee -a "${d}LOG_FILE" | while IFS= read -r line; do
+              printf '%s' "$line" | curl -fsS -X POST "${d}BRIDGE_URL/log" --data-binary @- >/dev/null 2>&1 || true
+            done) 2>&1
 
             report_failure() {
               CODE="${d}?"
@@ -237,7 +239,11 @@ class LocalTermuxBuildService(private val context: Context) {
     }
 }
 
-private class LocalBuildHttpBridge(private val sourceZip: File, private val outputApk: File) {
+private class LocalBuildHttpBridge(
+    private val sourceZip: File,
+    private val outputApk: File,
+    private val onLog: (String) -> Unit
+) {
     private val secret = UUID.randomUUID().toString().replace("-", "")
     private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     val baseUrl = "http://127.0.0.1:" + server.localPort + "/$secret"
@@ -287,6 +293,14 @@ private class LocalBuildHttpBridge(private val sourceZip: File, private val outp
                         output.write("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: $length\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                         sourceZip.inputStream().use { it.copyTo(output) }
                         output.flush()
+                    }
+                    method == "POST" && path.endsWith("/log") -> {
+                        val length = (headers["content-length"]?.toLongOrNull() ?: 0L).coerceIn(0L, 8_000L)
+                        val body = ByteArrayOutputStream()
+                        copyExact(input, body, length)
+                        respond(output, 200, "Log received")
+                        val line = body.toString("UTF-8").trim()
+                        if (line.isNotEmpty()) onLog(line)
                     }
                     method == "POST" && path.endsWith("/result.apk") -> {
                         val length = headers["content-length"]?.toLongOrNull() ?: throw IOException("Missing Content-Length")
