@@ -112,8 +112,20 @@ class LocalTermuxBuildService(private val context: Context) {
 
             echo "[GerehSaz] Building on this Android phone."
             curl -fsS "${d}BRIDGE_URL/ping" >/dev/null
-            pkg update -y
-            pkg install -y openjdk-21 android-sdk apksigner d8 zipalign curl unzip
+
+            NEED_TOOLCHAIN=0
+            for tool in java apksigner d8 zipalign curl unzip; do
+              command -v "${d}tool" >/dev/null 2>&1 || NEED_TOOLCHAIN=1
+            done
+            if [ ! -x "${d}PREFIX/opt/android-sdk/build-tools/36.1.0/aapt2" ]; then
+              NEED_TOOLCHAIN=1
+            fi
+            if [ "${d}NEED_TOOLCHAIN" -eq 1 ]; then
+              pkg update -y
+              pkg install -y openjdk-21 android-sdk apksigner d8 zipalign curl unzip
+            else
+              echo "[GerehSaz] Native toolchain already installed; skipping package update."
+            fi
 
             export JAVA_HOME="${d}PREFIX/lib/jvm/java-21-openjdk"
             if [ ! -x "${d}JAVA_HOME/bin/java" ]; then
@@ -171,7 +183,12 @@ class LocalTermuxBuildService(private val context: Context) {
             EOF
 
             echo "[GerehSaz] Running :app:assembleDebug on the phone CPU..."
-            "${d}GRADLE_HOME/bin/gradle" --no-daemon --max-workers=2 --stacktrace :app:assembleDebug
+            GRADLE_ARGS=(--no-daemon --max-workers=2 --stacktrace)
+            if ! curl -fsSI --connect-timeout 3 https://repo.maven.apache.org/maven2/ >/dev/null 2>&1; then
+              echo "[GerehSaz] Network is unavailable; using cached Gradle dependencies in offline mode."
+              GRADLE_ARGS+=(--offline)
+            fi
+            "${d}GRADLE_HOME/bin/gradle" "${d}GRADLE_ARGS[@]" :app:assembleDebug
 
             APK="${d}(find app/build/outputs/apk/debug -type f -name '*.apk' | head -n 1)"
             if [ -z "${d}APK" ] || [ ! -s "${d}APK" ]; then
