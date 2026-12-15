@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -73,7 +74,7 @@ class LocalTermuxBuildService(private val context: Context) {
 
             try {
                 withTimeout(25.minutes) { bridge.firstContact.await() }
-            } catch (_: Exception) {
+            } catch (_: TimeoutCancellationException) {
                 throw IllegalStateException(
                     "Termux فرمان را اجرا نکرد. allow-external-apps=true، نسخه جدید Termux و مجوز Run commands in Termux environment را بررسی کنید."
                 )
@@ -110,6 +111,7 @@ class LocalTermuxBuildService(private val context: Context) {
             trap report_failure ERR
 
             echo "[GerehSaz] Building on this Android phone."
+            curl -fsS "${d}BRIDGE_URL/ping" >/dev/null
             pkg update -y
             pkg install -y openjdk-21 android-sdk apksigner d8 zipalign curl unzip
 
@@ -121,11 +123,10 @@ class LocalTermuxBuildService(private val context: Context) {
             fi
             export ANDROID_HOME="${d}PREFIX/opt/android-sdk"
             export ANDROID_SDK_ROOT="${d}ANDROID_HOME"
-            export PATH="${d}JAVA_HOME/bin:${d}ANDROID_HOME/platform-tools:${d}PREFIX/bin:${d}PATH"
+            export PATH="${d}JAVA_HOME/bin:${d}ANDROID_HOME/build-tools/36.1.0:${d}ANDROID_HOME/platform-tools:${d}PREFIX/bin:${d}PATH"
             java -version
 
             echo "[GerehSaz] Fetching source through local 127.0.0.1..."
-            curl -fsS "${d}BRIDGE_URL/ping" >/dev/null
             curl -fL --retry 3 "${d}BRIDGE_URL/source.zip" -o "${d}WORK/project.zip"
             mkdir -p "${d}WORK/project"
             unzip -q -o "${d}WORK/project.zip" -d "${d}WORK/project"
@@ -134,6 +135,7 @@ class LocalTermuxBuildService(private val context: Context) {
             TARGET_SDK="${d}(grep -oE 'compileSdk[[:space:]]*=[[:space:]]*[0-9]+' app/build.gradle.kts | grep -oE '[0-9]+' | head -n 1)"
             TARGET_SDK="${d}{TARGET_SDK:-35}"
             SDK_MANAGER="${d}(find "${d}ANDROID_HOME" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+            if [ -z "${d}SDK_MANAGER" ]; then SDK_MANAGER="${d}(command -v sdkmanager || true)"; fi
             if [ ! -f "${d}ANDROID_HOME/platforms/android-${d}TARGET_SDK/android.jar" ]; then
               if [ -z "${d}SDK_MANAGER" ]; then
                 echo "Android SDK platform ${d}TARGET_SDK is missing and sdkmanager was not found."
