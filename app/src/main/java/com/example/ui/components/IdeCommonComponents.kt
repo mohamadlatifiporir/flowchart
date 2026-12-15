@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.model.*
 import com.example.ui.theme.AccentPreset
@@ -164,41 +163,9 @@ fun IdeSettingsDialog(
                     }
                 }
                 item {
-                    Text("اتصال بیلد ابری GitHub Actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = draft.githubRepository,
-                        onValueChange = { draft = draft.copy(githubRepository = it.trim()) },
-                        label = { Text("مخزن GitHub") },
-                        placeholder = { Text("mohamadlatifiporir/flowchart") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = draft.githubPersonalAccessToken,
-                        onValueChange = { draft = draft.copy(githubPersonalAccessToken = it.trim()) },
-                        label = { Text("GitHub Fine-grained Personal Access Token") },
-                        placeholder = { Text("github_pat_...") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Text("موتور ساخت APK روی خود گوشی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "دسترسی لازم: Contents و Actions هر دو Read and write و Metadata روی Read-only. توکن با Android Keystore رمزگذاری و در فضای خصوصی اپ ذخیره می‌شود؛ آن را در سورس یا مخزن قرار ندهید.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                item {
-                    OutlinedTextField(
-                        value = draft.remoteBuildServerUrl,
-                        onValueChange = { draft = draft.copy(remoteBuildServerUrl = it) },
-                        label = { Text("آدرس سرور بیلد Gradle (اختیاری)") },
-                        placeholder = { Text("https://build.myserver.dev") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        "با تنظیم GitHub، سورس پروژه به شاخهٔ موقت ارسال می‌شود، Gradle در GitHub Actions اجرا می‌شود و APK واقعی به گوشی برمی‌گردد.",
+                        "کامپایل با Gradle و ابزارهای بومی Android در محیط محلی Termux و روی پردازنده همین موبایل انجام می‌شود. هیچ سورس یا پروژه‌ای به GitHub Actions یا سرور بیلد ارسال نمی‌شود. راه‌اندازی اولیه در بخش «کامپایل و خروجی APK» توضیح داده شده است.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

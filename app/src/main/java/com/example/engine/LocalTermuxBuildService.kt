@@ -53,7 +53,7 @@ class LocalTermuxBuildService(private val context: Context) {
         try {
             val command = Intent(ACTION_RUN_COMMAND).apply {
                 setClassName(TERMUX_PACKAGE, TERMUX_SERVICE)
-                putExtra(EXTRA_COMMAND_PATH, "\$PREFIX/bin/bash")
+                putExtra(EXTRA_COMMAND_PATH, "/data/data/com.termux/files/usr/bin/bash")
                 putExtra(EXTRA_ARGUMENTS, arrayOf("-s"))
                 putExtra(EXTRA_STDIN, createBuildScript(bridge.baseUrl, buildId))
                 putExtra(EXTRA_WORKDIR, "~")
@@ -72,7 +72,7 @@ class LocalTermuxBuildService(private val context: Context) {
             onLog("سورس از اتصال محلی 127.0.0.1 عبور می‌کند و به سرور خارجی ارسال نمی‌شود.")
 
             try {
-                withTimeout(6.minutes) { bridge.firstContact.await() }
+                withTimeout(25.minutes) { bridge.firstContact.await() }
             } catch (_: Exception) {
                 throw IllegalStateException(
                     "Termux فرمان را اجرا نکرد. allow-external-apps=true، نسخه جدید Termux و مجوز Run commands in Termux environment را بررسی کنید."

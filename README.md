@@ -1,36 +1,30 @@
-# GerehSaz — Android Native App Builder
+# GerehSaz — کامپایل APK مستقیماً روی گوشی
 
-اپلیکیشن اندرویدی ساخت برنامه Native با طراحی Compose، ویرایشگر رابط کاربری، بلوک‌ها و فلوچارت، اجرای زنده و تولید سورس Kotlin/XML/Gradle.
+این نسخه سورس پروژه را به Kotlin/XML/Gradle تبدیل می‌کند و APK را با Gradle روی خود دستگاه اندرویدی می‌سازد. موتور کامپایل محلی Termux و ابزارهای بومی ARM64 است؛ GitHub Actions یا سرور بیلد در ساخت پروژه‌های شما دخالت ندارند.
 
-## خروجی APK از داخل گوشی
+## راه‌اندازی یک‌باره
 
-در تنظیمات IDE، مخزن GitHub و یک Fine-grained Personal Access Token وارد کنید. توکن باید برای همین مخزن این دسترسی‌ها را داشته باشد:
-
-- Contents: Read and write
-- Actions: Read and write
-- Metadata: Read-only
-
-سپس وارد یک پروژه شوید و از بخش «ساخت و کد» گزینهٔ «شروع کامپایل و ساخت» را بزنید. اپ، فایل‌های سورس تولیدشده را در شاخه‌ای موقت به مخزن می‌فرستد، Workflow مربوط به GitHub Actions را اجرا می‌کند، منتظر پایان Gradle می‌ماند و Artifact واقعی APK را به گوشی دانلود می‌کند. در پایان دکمهٔ «دریافت APK واقعی و قابل نصب» ظاهر می‌شود.
-
-توکن با کلید غیرقابل‌استخراج Android Keystore رمزگذاری و در DataStore خصوصی اپ ذخیره می‌شود؛ توکن در سورس پروژه، ZIP خروجی یا شاخهٔ موقت قرار نمی‌گیرد. آن را با دیگران به اشتراک نگذارید. برای لغو دسترسی، توکن را از GitHub حذف کنید.
-
-## بیلد خود اپ در GitHub Actions
-
-Workflow فایل `.github/workflows/android-apk.yml` با هر push به شاخهٔ `main` یا اجرای دستی از تب Actions، اپ اصلی را با Gradle کامپایل می‌کند و APK را با نام `android-apk` به‌عنوان Artifact نگه می‌دارد.
-
-برای دانلود بیلد: مخزن را در GitHub باز کنید، به Actions بروید، اجرای موفق `Android APK Build` را انتخاب و فایل `android-apk` را دانلود کنید. ZIP را باز کرده و APK را نصب کنید.
-
-## ساخت محلی
-
-پیش‌نیازها: Android Studio، JDK 17 یا جدیدتر و Android SDK مطابق compileSdk پروژه.
+1. **Termux** را از [F-Droid](https://f-droid.org/packages/com.termux/) نصب و یک‌بار باز کنید.
+2. در ترمینال Termux اجرا کنید:
 
 ```bash
-chmod +x gradlew
-./gradlew --no-daemon clean testDebugUnitTest assembleDebug
+pkg update -y
+pkg install -y openjdk-21 android-sdk curl unzip
+mkdir -p ~/.termux
+printf 'allow-external-apps=true\n' > ~/.termux/termux.properties
+termux-reload-settings
 ```
 
-خروجی: `app/build/outputs/apk/debug/app-debug.apk`
+3. در تنظیمات Android، صفحهٔ اطلاعات برنامهٔ گره‌ساز را باز کنید و در «مجوزهای بیشتر» مجوز **Run commands in Termux environment** را فعال کنید.
 
-بیلد پیش‌فرض Debug است و با کلید Debug خود Gradle امضا می‌شود؛ برای نصب و آزمایش روی گوشی قابل استفاده است. برای انتشار عمومی و به‌روزرسانی کاربران، باید Release را با یک keystore شخصی و امن امضا کنید.
+## ساخت APK از داخل گره‌ساز
 
-CI build verification trigger.
+1. پروژه را باز کنید.
+2. به بخش «کامپایل و خروجی APK» بروید.
+3. «شروع کامپایل و ساخت» را بزنید.
+4. Termux باز می‌شود؛ Gradle، JDK و Android SDK روی CPU و RAM همان گوشی اجرا می‌شوند.
+5. پس از ساخت موفق، APK از طریق اتصال محلی `127.0.0.1` به حافظهٔ خصوصی گره‌ساز برمی‌گردد؛ سپس دکمهٔ ذخیرهٔ APK واقعی را بزنید.
+
+**حریم خصوصی:** فایل پروژه فقط از طریق loopback همان دستگاه به Termux منتقل می‌شود. سورس یا APK به GitHub Actions یا سرور بیلد ارسال نمی‌شود. دانلود اولیهٔ ابزارها، Gradle و کتابخانه‌های Maven اینترنت می‌خواهد؛ پس از cache شدن وابستگی‌ها، بیلدهای بعدی می‌توانند با وابستگی‌های ذخیره‌شده آفلاین اجرا شوند.
+
+ابزارها: OpenJDK 21، Gradle 8.9، Android Gradle Plugin 8.7.3، Termux `android-sdk` و AAPT2 بومی Termux. خروجی پیش‌فرض Debug و با debug keystore محلی Gradle امضا می‌شود.

@@ -743,12 +743,8 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startBuildPipeline() {
         val proj = _uiState.value.activeProject ?: return
-        val settings = _uiState.value.settings
         buildManager.startBuild(
             project = proj,
-            remoteServerUrl = settings.remoteBuildServerUrl,
-            githubRepository = settings.githubRepository,
-            githubPersonalAccessToken = settings.githubPersonalAccessToken,
             scope = viewModelScope
         ) { record ->
             mutateProject(recordHistory = false) { p ->

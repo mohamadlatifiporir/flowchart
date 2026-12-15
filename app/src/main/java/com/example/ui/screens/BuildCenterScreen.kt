@@ -31,15 +31,11 @@ import java.util.*
 fun BuildCenterScreen(
     project: BuilderProject,
     buildState: BuildPipelineState,
-    remoteServerUrl: String,
-    githubRepository: String,
-    githubConfigured: Boolean,
     onUpdateBuildConfig: (AndroidBuildConfig) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     onExportZipUri: (android.net.Uri) -> Unit,
-    onExportApkUri: (android.net.Uri) -> Unit,
-    onOpenSettings: () -> Unit
+    onExportApkUri: (android.net.Uri) -> Unit
 ) {
     var activeSubTab by remember { mutableIntStateOf(0) }
     val generatedFiles = remember(project) { AndroidCodeGenerator.generateProjectFiles(project) }
@@ -96,12 +92,7 @@ fun BuildCenterScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("سیستم تولید واقعی Android Native", fontWeight = FontWeight.Bold)
                                 Text(
-                                    if (githubConfigured)
-                                        "بیلد ابری فعال است: $githubRepository؛ پس از ساخت، APK واقعی از GitHub Actions به گوشی دریافت می‌شود."
-                                    else if (remoteServerUrl.isNotBlank())
-                                        "متصل به سرور بیلد Gradle: $remoteServerUrl"
-                                    else
-                                        "برای کامپایل واقعی، مخزن GitHub و توکن دارای مجوز را در تنظیمات وارد کنید.",
+                                    "کامپایل واقعی با Gradle روی خود همین گوشی و در محیط محلی Termux اجرا می‌شود؛ هیچ سرور ابری یا GitHub Actions در مسیر ساخت دخالت ندارد.",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -257,12 +248,13 @@ fun BuildCenterScreen(
                                 )
                             }
 
-                            if (!githubConfigured && remoteServerUrl.isBlank()) {
-                                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.CloudUpload, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("اتصال GitHub برای ساخت APK روی موبایل")
-                                }
+                            OutlinedButton(
+                                onClick = { showArchitectureDialog = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.PhoneAndroid, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("راهنمای راه‌اندازی بیلد محلی روی همین گوشی")
                             }
                         }
                     }
@@ -391,11 +383,14 @@ fun BuildCenterScreen(
             title = { Text("معماری فنی و شفافیت کامپایل APK") },
             text = {
                 Text(
-                    "۱. کدساز واقعی اندروید: تمام صفحات، المان‌ها و بلوک‌های شما به سورس واقعی Kotlin، فایل‌های XML، AndroidManifest و پروژه استاندارد Gradle تبدیل می‌شوند.\n\n" +
-                        "۲. محدودیت امنیتی سیستم‌عامل اندروید: روی گوشی‌های عادی بدون روت، اجرای ابزارهای سنگین دسکتاپی مثل JDK و Gradle به‌صورت مستقیم درون حافظه برنامه توسط سیاست‌های امنیتی اندروید (noexec) محدود است و ما هرگز یک فایل ساختگی را به جای APK واقعی تولید نمی‌کنیم.\n\n" +
-                        "۳. دو مسیر تولید APK واقعی:\n" +
-                        "• مسیر الف: دریافت فایل ZIP پروژه استاندارد (همراه با GitHub Actions) و اجرای ./gradlew assembleDebug.\n" +
-                        "• مسیر ب: وارد کردن آدرس یک سرور بیلد Gradle در تنظیمات تا APK امضاشده مستقیماً دانلود شود.",
+                    "۱. سورس واقعی: پروژه شما به فایل‌های Kotlin، XML، Manifest و Gradle تبدیل می‌شود.\n\n" +
+                        "۲. کامپایل محلی: Termux موتور اجرای OpenJDK، Gradle و ابزارهای Android بومی ARM64 است. کامپایل روی CPU و RAM همین گوشی اجرا می‌شود. سورس از طریق اتصال 127.0.0.1 به Termux داده می‌شود و APK از همان اتصال به حافظه خصوصی برنامه بازمی‌گردد.\n\n" +
+                        "۳. راه‌اندازی یک‌باره:\n" +
+                        "• Termux را از F-Droid نصب و یک بار باز کنید.\n" +
+                        "• اجرا کنید: pkg update -y && pkg install -y openjdk-21 android-sdk curl unzip\n" +
+                        "• در فایل ~/.termux/termux.properties مقدار allow-external-apps=true را ثبت و termux-reload-settings را اجرا کنید.\n" +
+                        "• در تنظیمات اندروید، برای برنامه گره‌ساز مجوز «Run commands in Termux environment» را فعال کنید.\n\n" +
+                        "۴. سپس «شروع کامپایل و ساخت» را بزنید. دانلود اولیه ابزارها و کتابخانه‌ها اینترنت می‌خواهد؛ پس از cache شدن وابستگی‌ها، بیلدهای بعدی می‌توانند با کتابخانه‌های cacheشده آفلاین اجرا شوند.",
                     style = MaterialTheme.typography.bodySmall
                 )
             },

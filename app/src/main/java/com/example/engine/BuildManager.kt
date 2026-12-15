@@ -8,15 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -55,15 +49,12 @@ class BuildManager(private val context: Context) {
         "۶. تولید کد Kotlin Native و SQLite/HTTP",
         "۷. پیکربندی ساختار استاندارد Gradle پروژه",
         "۸. بسته‌بندی پروژه آماده بیلد (ZIP Bundle)",
-        "۹. ارسال/اجرای کامپایل در میزبان Gradle یا بررسی امضا",
+        "۹. اجرای Gradle محلی روی همین گوشی با Termux",
         "۱۰. اعتبارسنجی نهایی و ثبت در تاریخچه بیلد"
     )
 
     fun startBuild(
         project: BuilderProject,
-        remoteServerUrl: String,
-        githubRepository: String,
-        githubPersonalAccessToken: String,
         scope: CoroutineScope,
         onFinished: (BuildRecord) -> Unit
     ) {
@@ -158,39 +149,19 @@ class BuildManager(private val context: Context) {
                 var finalStatus = BuildStatus.SUCCESS
                 var summary = "پروژه استاندارد اندروید با موفقیت تولید و بسته‌بندی شد"
 
-                if (githubRepository.isNotBlank() && githubPersonalAccessToken.isNotBlank()) {
-                    logs += "ارسال سورس پروژه به $githubRepository برای کامپایل GitHub Actions..."
-                    val result = GitHubActionsBuildService(context).buildGeneratedProject(
-                        repositoryInput = githubRepository,
-                        tokenInput = githubPersonalAccessToken,
-                        generatedFiles = generatedFiles,
-                        config = project.buildConfig,
-                        onLog = { message ->
-                            logs += message
-                            _state.update { it.copy(logs = logs.toList(), stageNameFa = "بیلد ابری GitHub Actions") }
-                        }
-                    )
-                    apkFile = result.apkFile
-                    logs += "✔ Workflow موفق شد: ${result.workflowUrl}"
-                    summary = "APK واقعی با GitHub Actions کامپایل و به گوشی دریافت شد"
-                    finalStatus = BuildStatus.SUCCESS
-                } else if (remoteServerUrl.isNotBlank()) {
-                    logs += "در حال ارسال پروژه به سرور بیلد: $remoteServerUrl ..."
-                    val remoteResult = uploadToRemoteBuildServer(remoteServerUrl, zipFile, project.buildConfig)
-                    if (remoteResult.isSuccess) {
-                        apkFile = remoteResult.getOrNull()
-                        logs += "✔ فایل APK واقعی از سرور بیلد دریافت شد: ${apkFile?.name}"
-                        summary = "فایل APK از سرور بیلد کامپایل و دریافت شد"
-                    } else {
-                        logs += "⚠ ارتباط با سرور بیلد برقرار نشد (${remoteResult.exceptionOrNull()?.message}). خروجی ZIP آماده کامپایل محلی است."
-                        finalStatus = BuildStatus.REMOTE_QUEUED
-                        summary = "پروژه Android Native تولید شد؛ تنظیم GitHub Actions یا سرور بیلد لازم است"
+                pushLog(9, "کامپایل Gradle محلی روی CPU همین گوشی (Termux)...")
+                apkFile = LocalTermuxBuildService(context).build(
+                    projectZip = zipFile,
+                    applicationId = project.buildConfig.applicationId,
+                    versionName = project.buildConfig.versionName,
+                    onLog = { message ->
+                        logs += message
+                        _state.update { it.copy(logs = logs.toList(), stageNameFa = "کامپایل محلی روی گوشی") }
                     }
-                } else {
-                    logs += "ℹ ZIP سورس ساخته شد؛ برای دریافت APK واقعی، مخزن GitHub و توکن دارای مجوز را در تنظیمات وارد کنید."
-                    finalStatus = BuildStatus.REMOTE_QUEUED
-                    summary = "سورس Android Native آماده شد؛ بیلد APK هنوز اجرا نشده است"
-                }
+                )
+                logs += "✔ APK واقعی با Gradle روی همین موبایل ساخته شد: ${apkFile?.name}"
+                summary = "APK واقعی با کامپایل محلی Termux روی همین گوشی ساخته شد"
+                finalStatus = BuildStatus.SUCCESS
 
                 pushLog(10, "تکمیل عملیات و ثبت در تاریخچه بیلد.")
                 val record = BuildRecord(
@@ -323,39 +294,6 @@ class BuildManager(private val context: Context) {
             )
         }
         return list
-    }
-
-    private suspend fun uploadToRemoteBuildServer(
-        serverUrl: String,
-        zipFile: File,
-        config: AndroidBuildConfig
-    ): Result<File> = withContext(Dispatchers.IO) {
-        runCatching {
-            val cleanUrl = serverUrl.trimEnd('/') + "/api/build-apk"
-            val client = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(120, TimeUnit.SECONDS)
-                .build()
-            val body = MultipartBody.Builder()
-                .setType(MultipartBody.FORM)
-                .addFormDataPart("release", config.releaseMode.toString())
-                .addFormDataPart("applicationId", config.applicationId)
-                .addFormDataPart(
-                    "projectZip",
-                    zipFile.name,
-                    zipFile.asRequestBody("application/zip".toMediaType())
-                )
-                .build()
-            val req = Request.Builder().url(cleanUrl).post(body).build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                val outApk = File(zipFile.parentFile, "${config.applicationId}_${config.versionName}.apk")
-                resp.body?.byteStream()?.use { input ->
-                    FileOutputStream(outApk).use { out -> input.copyTo(out) }
-                } ?: error("پاسخ خالی از سرور")
-                outApk
-            }
-        }
     }
 
     private fun zipDirectory(sourceDir: File, destZip: File) {

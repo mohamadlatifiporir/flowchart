@@ -200,16 +200,11 @@ fun IdeWorkspaceScreen(
                         WorkspaceTab.BUILD_AND_CODE -> BuildCenterScreen(
                             project = project,
                             buildState = buildState,
-                            remoteServerUrl = uiState.settings.remoteBuildServerUrl,
-                            githubRepository = uiState.settings.githubRepository,
-                            githubConfigured = uiState.settings.githubRepository.isNotBlank() &&
-                                uiState.settings.githubPersonalAccessToken.isNotBlank(),
                             onUpdateBuildConfig = { viewModel.updateBuildConfig(it) },
                             onStartBuild = { viewModel.startBuildPipeline() },
                             onCancelBuild = { viewModel.cancelBuildPipeline() },
                             onExportZipUri = { viewModel.exportBuildZip(it) },
-                            onExportApkUri = { viewModel.exportBuildApk(it) },
-                            onOpenSettings = { viewModel.toggleSettingsDialog(true) }
+                            onExportApkUri = { viewModel.exportBuildApk(it) }
                         )
                         WorkspaceTab.RESOURCES_PLUGINS -> ResourcesPluginsScreen(
                             project = project,
