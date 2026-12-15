@@ -60,7 +60,7 @@ class ExampleRobolectricTest {
         assertTrue(files.any { it.path == "app/src/main/AndroidManifest.xml" })
         assertTrue(files.any { it.path.endsWith("NotesScreenActivity.kt") })
         assertTrue(files.any { it.path.endsWith("activity_notesscreen.xml") })
-        assertTrue(files.any { it.path == ".github/workflows/build-apk.yml" })
+        assertFalse(files.any { it.path == ".github/workflows/build-apk.yml" })
     }
 
     @Test

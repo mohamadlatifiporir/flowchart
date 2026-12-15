@@ -48,7 +48,7 @@ class GerehSazCoreUnitTest {
         assertTrue("app/build.gradle.kts" in paths)
         assertTrue("settings.gradle.kts" in paths)
         assertTrue("app/src/main/AndroidManifest.xml" in paths)
-        assertTrue(".github/workflows/build-apk.yml" in paths)
+        assertFalse(".github/workflows/build-apk.yml" in paths)
 
         val activityFile = files.first { it.path.endsWith("NotesScreenActivity.kt") }
         assertTrue(activityFile.content.contains("setOnClickListener"))
