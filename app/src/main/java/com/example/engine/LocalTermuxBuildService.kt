@@ -99,7 +99,7 @@ class LocalTermuxBuildService(private val context: Context) {
             LOG_FILE="${d}WORK/build.log"
             mkdir -p "${d}WORK" "${d}HOME/tmp"
             exec > >(tee -a "${d}LOG_FILE" | while IFS= read -r line; do
-              printf '%s' "$line" | curl -fsS -X POST "${d}BRIDGE_URL/log" --data-binary @- >/dev/null 2>&1 || true
+              printf '%s' "${d}line" | curl -fsS -X POST "${d}BRIDGE_URL/log" --data-binary @- >/dev/null 2>&1 || true
             done) 2>&1
 
             report_failure() {
