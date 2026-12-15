@@ -48,7 +48,9 @@ class LocalTermuxBuildService(private val context: Context) {
         val safeName = applicationId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
         val safeVersion = versionName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(40)
         val apkFile = File(outputDir, safeName + "_" + safeVersion + "_" + buildId + ".apk")
-        val bridge = LocalBuildHttpBridge(projectZip, apkFile, onLog)
+        val bridge = LocalBuildHttpBridge(projectZip, apkFile) { line ->
+            launch(Dispatchers.Main) { onLog(line) }
+        }
         val serverJob = launch(Dispatchers.IO) { bridge.serve() }
 
         try {
